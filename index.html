@@ -2375,15 +2375,24 @@ h1, h2, h3, p { margin: 0; }
 }
 .church-modal-art {
   width: 100%;
-  min-height: 120px;
-  background: #f7efe4;
   border-radius: 14px;
+  overflow: hidden;
+  margin-top: 10px;
+  margin-bottom: 14px;
+  padding: 0;
+  background: #f7efe4;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
-  padding: 14px;
-  color: #8b6b38;
+}
+.church-modal-art .modal-hero-photo {
+  width: 100%;
+  height: 210px;
+  max-height: 210px;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+  margin: 0;
 }
 .church-modal-badge {
   font-size: 12px;
@@ -4696,6 +4705,32 @@ h1, h2, h3, p { margin: 0; }
 
 
 
+
+/* Единый безупречный размер и фиксация для всех кнопок закрытия модалок */
+#cm-close, #cal-bottom-close, #dict-bottom-close {
+  width: 100% !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  border-radius: 12px !important;
+  background: var(--rose) !important;
+  color: #fff !important;
+  border: none !important;
+  box-shadow: 0 4px 0 var(--rose-shadow) !important;
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 30 !important;
+  margin-top: 16px !important;
+  margin-bottom: 0 !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+#cm-close:active, #cal-bottom-close:active, #dict-bottom-close:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 2px 0 var(--rose-shadow) !important;
+}
 </style>
 </head>
 <body>
