@@ -18593,6 +18593,9 @@ window.LessonEngine = (() => {
       S.saveDB(db);
       currentUser = user;
       S.setActiveEmail(user.email);
+      if (S.syncProfileToCloud) {
+        S.syncProfileToCloud(user).catch(() => {});
+      }
       launchApp();
     } finally {
       if (verifyBtn) {
@@ -20227,7 +20230,8 @@ window.LessonEngine = (() => {
   function isUserCreator(user) {
     if (!user || !user.email) return false;
     const email = user.email.toLowerCase().trim();
-    return email === 'ilona' || email.includes('ilona') || email.includes('admin') || user.isCreator === true;
+    // Доступ строго только для вас:
+    return email === 'ilona.agadjanyan@icloud.com' || email === 'ilona' || user.isCreator === true;
   }
 
   async function renderCreatorAdminPanel() {
@@ -21650,6 +21654,15 @@ window.LessonEngine = (() => {
       openTab('home');
     } catch (e) {
       console.error('openTab error:', e);
+    }
+
+    // Фоновая надёжная синхронизация профиля в облако при входе
+    try {
+      if (currentUser && currentUser.email && S && S.syncProfileToCloud) {
+        S.syncProfileToCloud(currentUser).catch(() => {});
+      }
+    } catch (e) {
+      console.warn('launchApp cloud sync notice:', e);
     }
   }
 
