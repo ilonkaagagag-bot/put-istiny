@@ -21937,10 +21937,10 @@ window.LessonEngine = (() => {
     showAuthError(S.getMigrationError());
     $('auth-submit').disabled = true;
   } else {
-    // 1. Пробуем получить локально сохранённый активный email
+    // 1. Пробуем получить ранее сохранённый активный email
     let activeEmail = S.getActiveEmail();
 
-    // 2. Если локально нет, проверяем активную сессию в Supabase Auth
+    // 2. Если в хранилище нет, проверяем активную сессию в Supabase Auth
     const sb = S.getSupabase ? S.getSupabase() : null;
     if (!activeEmail && sb && sb.auth) {
       try {
@@ -21958,16 +21958,15 @@ window.LessonEngine = (() => {
       }
     }
 
-    if (!activeEmail) {
-      const db = S.getDB();
-      if (db && db.length > 0) {
-        activeEmail = db[db.length - 1].email;
-      } else {
-        activeEmail = 'student@put-istiny.ru';
-      }
-      S.setActiveEmail(activeEmail);
+    if (activeEmail) {
+      // Если пользователь УЖЕ входил ранее на этом телефоне — восстанавливаем его сессию
+      restoreSessionForEmail(activeEmail);
+    } else {
+      // Для абсолютно нового пользователя показываем экран регистрации/входа
+      $('app-view').hidden = true;
+      $('auth-screen').hidden = false;
+      setAuthMode('register');
     }
-    restoreSessionForEmail(activeEmail);
   }
 
   function restoreSessionForEmail(email) {
