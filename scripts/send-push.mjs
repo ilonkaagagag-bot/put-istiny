@@ -13,7 +13,7 @@ export function message(kind, now = new Date()) {
   if (!['verse','lesson'].includes(kind)) throw new Error('Unknown notification kind');
   const hash = createHash('sha256').update(date+':'+kind).digest('hex');
   const id = hash.slice(0,8)+'-'+hash.slice(8,12)+'-4'+hash.slice(13,16)+'-a'+hash.slice(17,20)+'-'+hash.slice(20,32);
-  return {app_id:process.env.ONESIGNAL_APP_ID, included_segments:['Subscribed Users'],target_channel:'push',
+  return {app_id:process.env.ONESIGNAL_APP_ID, included_segments: ['Total Subscriptions'],target_channel:'push',
     headings:{en:kind==='verse'?verse.ref:'Путь Истины',ru:kind==='verse'?verse.ref:'Путь Истины'},
     contents:{en:kind==='verse'?verse.text:'Несколько спокойных минут для души. Продолжим урок?',ru:kind==='verse'?verse.text:'Несколько спокойных минут для души. Продолжим урок?'},
     url:'https://put-istiny.ru/',ttl:3600,idempotency_key:id};
