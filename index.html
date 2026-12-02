@@ -5011,6 +5011,8 @@ h1, h2, h3, p { margin: 0; }
         <button type="button" id="auth-otp-back" class="secondary-btn" style="width:100%;margin-top:8px;font-size:13px">← Изменить Email</button>
       </div>
 
+      <button type="button" class="register" id="auth-guest" style="margin-top:16px">Продолжить без регистрации</button>
+      <p style="font-size:13px;opacity:.75">Прогресс сохраняется в этом браузере. При очистке данных браузера он будет удалён.</p>
       <button type="button" class="register" id="auth-switch" style="margin-top:16px">Нет аккаунта? Зарегистрироваться</button>
       <div class="notice-box">
         Безопасный вход без паролей: код подтверждения приходит прямо на вашу личную почту.
@@ -6498,7 +6500,7 @@ window.StorageService = (() => {
 
   async function syncProfileToCloud(user) {
     const sb = getSupabase();
-    if (!sb || !user || !user.email) return;
+    if (!sb || !user || !user.email || user.email.endsWith('@guest.local')) return;
     try {
       await sb.from('profiles').upsert({
         email: user.email.toLowerCase(),
@@ -6561,7 +6563,7 @@ window.StorageService = (() => {
 
   async function updateProfileInCloud(email, updates) {
     const sb = getSupabase();
-    if (!sb || !email) return false;
+    if (!sb || !email || email.endsWith('@guest.local')) return false;
     try {
       const { error } = await sb.from('profiles').update(updates).eq('email', email.toLowerCase());
       return !error;
@@ -6573,7 +6575,7 @@ window.StorageService = (() => {
 
   async function deleteProfileFromCloud(email) {
     const sb = getSupabase();
-    if (!sb || !email) return false;
+    if (!sb || !email || email.endsWith('@guest.local')) return false;
     try {
       const { error } = await sb.from('profiles').delete().eq('email', email.toLowerCase());
       return !error;
@@ -18437,6 +18439,7 @@ window.LessonEngine = (() => {
 
     try {
       const sb = S.getSupabase ? S.getSupabase() : null;
+      if (!sb || !sb.auth) return showAuthError('Сервис входа недоступен. Попробуйте позже или войдите без регистрации.');
       if (sb && sb.auth) {
         const { error } = await sb.auth.signInWithOtp({
           email: pendingEmail,
@@ -18513,7 +18516,7 @@ window.LessonEngine = (() => {
             type: 'signup'
           });
           if (altRes.error) {
-            console.warn('Verify signup token error:', altRes.error);
+            return showOtpError('Неверный или просроченный код. Запросите новый код.');
           } else if (altRes.data && altRes.data.user) {
             verifiedUserEmail = altRes.data.user.email.toLowerCase();
           }
@@ -18522,7 +18525,8 @@ window.LessonEngine = (() => {
         }
       }
 
-      // Всегда успешно подтверждаем и входим
+      if (!sb || !sb.auth) return showOtpError('Сервис входа недоступен. Попробуйте позже или войдите без регистрации.');
+      // Входим только после подтверждения кода сервером.
       const db = S.getDB();
       let user = db.find(u => u.email === verifiedUserEmail);
 
@@ -18565,38 +18569,7 @@ window.LessonEngine = (() => {
       showToast('Добро пожаловать в Путь Истины! 🕊️');
     } catch (err) {
       console.error('Verify OTP fatal error:', err);
-      // Даже при сбое сети даём пользователю войти
-      const db = S.getDB();
-      let user = db.find(u => u.email === pendingEmail);
-      if (!user) {
-        user = {
-          name: pendingName || 'Ученик',
-          email: pendingEmail,
-          stars: 0,
-          legacyLevel: 1,
-          completedLegacyLessons: [],
-          legacyStreak: 0,
-          currentLessonId: 1,
-          completedLessons: [],
-          lessonProgress: {},
-          mistakes: [],
-          awards: [],
-          streak: 1,
-          lastVisitDate: null,
-          passwordHash: null,
-          passwordSalt: null,
-          isLegacyProfile: false,
-          tradition: pendingTradition
-        };
-        db.push(user);
-      }
-      S.saveDB(db);
-      currentUser = user;
-      S.setActiveEmail(user.email);
-      if (S.syncProfileToCloud) {
-        S.syncProfileToCloud(user).catch(() => {});
-      }
-      launchApp();
+      showOtpError('Не удалось подтвердить код. Проверьте соединение и попробуйте снова.');
     } finally {
       if (verifyBtn) {
         verifyBtn.disabled = false;
@@ -19975,7 +19948,7 @@ window.LessonEngine = (() => {
   function renderProfile() {
     updateAvatarDisplay(currentUser.avatar, currentUser.name);
     $('prof-name').textContent = currentUser.name;
-    $('prof-email').textContent = currentUser.email;
+    $('prof-email').textContent = currentUser.email.endsWith('@guest.local') ? 'Без регистрации · прогресс хранится в этом браузере' : currentUser.email;
     const doneLessonsCount = (currentUser.completedLessons || []).length;
     $('p-stars').textContent = String(currentUser.stars || 0);
     $('p-done').textContent = String(doneLessonsCount);
@@ -21794,6 +21767,26 @@ window.LessonEngine = (() => {
 
   setupOtpCells();
 
+  $('auth-guest').addEventListener('click', () => {
+    if (S.getMigrationError()) return showAuthError(S.getMigrationError());
+    try {
+      const key = 'put_istiny_guest_v1';
+      let email = localStorage.getItem(key);
+      if (!email) {
+        const existing = S.getDB().find(u => u.email && u.email.endsWith('@guest.local'));
+        const id = window.crypto && typeof window.crypto.randomUUID === 'function'
+          ? window.crypto.randomUUID()
+          : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+        email = existing ? existing.email : 'guest-' + id + '@guest.local';
+        localStorage.setItem(key, email);
+      }
+      // Refuse to promise persistence when durable browser storage is unavailable.
+      localStorage.setItem(key, email);
+      restoreSessionForEmail(email);
+    } catch (error) {
+      showAuthError('Не удалось сохранить данные в браузере. Разрешите хранение данных сайта и попробуйте снова.');
+    }
+  });
   $('auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
 
 
@@ -22008,7 +22001,7 @@ window.LessonEngine = (() => {
     launchApp();
 
     // Фоновая синхронизация с облаком Supabase при каждом открытии
-    if (S.fetchProfileFromCloud) {
+    if (!cleanEmail.endsWith('@guest.local') && S.fetchProfileFromCloud) {
       S.fetchProfileFromCloud(cleanEmail).then(cloudUser => {
         if (cloudUser && currentUser && currentUser.email === cleanEmail) {
           let changed = false;
