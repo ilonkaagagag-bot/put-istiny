@@ -15,6 +15,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Путь Истины">
+  <meta name="onesignal-app-id" content="95952391-6cbf-4c43-8545-4977147d8585">
   <meta name="theme-color" content="#f5f0eb">
   
   
@@ -5429,6 +5430,20 @@ h1, h2, h3, p { margin: 0; }
       </details>
 
       <button type="button" class="danger-btn" id="btn-logout" style="margin-top:16px">Выйти из профиля</button>
+
+      <section class="paper-card" id="push-settings" hidden style="margin-top:16px;padding:16px;font-size:14px;line-height:1.6">
+        <h3 style="font-size:16px;margin:0">Уведомления</h3>
+        <p>09:00 — стих дня. 19:00 — напоминание об уроке. Время московское.</p>
+        <p id="push-status" role="status" aria-live="polite">Подготовка уведомлений…</p>
+        <button type="button" class="register" id="push-toggle" disabled>Включить уведомления</button>
+      </section>
+
+      <details class="paper-card" id="install-guide" style="margin-top:20px;padding:16px;font-size:14px;line-height:1.6">
+        <summary style="cursor:pointer;font-weight:600">Как добавить на экран телефона</summary>
+        <p><strong>iPhone:</strong> откройте сайт в Safari, нажмите «Поделиться», затем «На экран Домой» и «Добавить». Если есть переключатель «Открывать как веб-приложение», включите его.</p>
+        <p><strong>Android:</strong> откройте сайт в Chrome, нажмите меню ⋮, затем «Установить приложение» или «Добавить на главный экран».</p>
+        <p style="margin-bottom:0">Открывайте «Путь Истины» через новую иконку — сайт будет работать в отдельном окне.</p>
+      </details>
 
       <!-- Блок связи с создателем (Аккуратный тихий футер внизу профиля) -->
       <footer class="profile-quiet-footer" style="margin-top:28px;padding-bottom:14px;text-align:center">
@@ -22044,6 +22059,63 @@ window.LessonEngine = (() => {
   }
 })();
 
+</script>
+<script>
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Не удалось подготовить приложение:', error));
+  });
+}
+</script>
+<script>
+(() => {
+  const appId = document.querySelector('meta[name="onesignal-app-id"]').content;
+  if (!appId) return;
+  const box = document.getElementById('push-settings');
+  const status = document.getElementById('push-status');
+  const button = document.getElementById('push-toggle');
+  box.hidden = false;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+    status.textContent = 'Для уведомлений добавьте сайт на экран Домой и откройте его через иконку. Нужна iOS 16.4 или новее.';
+    return;
+  }
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  window.OneSignalDeferred.push(async OneSignal => {
+    try {
+      await OneSignal.init({appId, serviceWorkerPath:'OneSignalSDKWorker.js', serviceWorkerParam:{scope:'/push/'}, notifyButton:{enable:false}, welcomeNotification:{disable:true}, autoResubscribe:false});
+      if (!OneSignal.Notifications.isPushSupported()) {
+        status.textContent = 'Этот браузер не поддерживает уведомления. Попробуйте открыть сайт в другом браузере.';
+        return;
+      }
+      const refresh = () => {
+        const active = OneSignal.User.PushSubscription.optedIn;
+        status.textContent = active ? 'Уведомления включены на этом устройстве.' : 'Уведомления выключены. При включении данные подписки обрабатывает OneSignal.';
+        button.textContent = active ? 'Выключить уведомления' : 'Включить уведомления';
+        button.disabled = false;
+      };
+      OneSignal.User.PushSubscription.addEventListener('change', refresh);
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          if (OneSignal.User.PushSubscription.optedIn) await OneSignal.User.PushSubscription.optOut();
+          else if (Notification.permission === 'denied') {
+            status.textContent = 'Уведомления запрещены. Разрешите их в настройках браузера или телефона для этого сайта.';
+            return;
+          } else await OneSignal.User.PushSubscription.optIn();
+          refresh();
+        } catch { status.textContent = 'Не удалось изменить подписку. Проверьте соединение и попробуйте снова.'; }
+        finally { button.disabled = false; }
+      });
+      refresh();
+    } catch { status.textContent = 'Уведомления временно недоступны. Попробуйте позже.'; }
+  });
+  const sdk = document.createElement('script');
+  sdk.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+  sdk.defer = true;
+  sdk.onerror = () => { status.textContent = 'Не удалось загрузить сервис уведомлений. Проверьте соединение.'; };
+  document.head.append(sdk);
+})();
 </script>
 </body>
 </html>
