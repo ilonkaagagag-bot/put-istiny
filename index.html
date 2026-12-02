@@ -5432,9 +5432,7 @@ h1, h2, h3, p { margin: 0; }
       <button type="button" class="danger-btn" id="btn-logout" style="margin-top:16px">Выйти из профиля</button>
 
       <section class="paper-card" id="push-settings" hidden style="margin-top:16px;padding:16px;font-size:14px;line-height:1.6">
-        <h3 style="font-size:16px;margin:0">Уведомления</h3>
-        <p>09:00 — стих дня. 19:00 — напоминание об уроке. Время московское.</p>
-        <p id="push-status" role="status" aria-live="polite">Подготовка уведомлений…</p>
+        <p id="push-status" role="status" aria-live="polite" hidden></p>
         <button type="button" class="register" id="push-toggle" disabled>Включить уведомления</button>
       </section>
 
@@ -22075,6 +22073,9 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   const status = document.getElementById('push-status');
   const button = document.getElementById('push-toggle');
   box.hidden = false;
+  new MutationObserver(() => {
+    status.hidden = !status.textContent || status.textContent.startsWith('Уведомления включены') || status.textContent.startsWith('Уведомления выключены');
+  }).observe(status, {childList:true, characterData:true, subtree:true});
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
     status.textContent = 'Для уведомлений добавьте сайт на экран Домой и откройте его через иконку. Нужна iOS 16.4 или новее.';
